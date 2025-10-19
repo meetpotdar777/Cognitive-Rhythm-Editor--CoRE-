@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cognitive Rhythm Editor (CoRE)</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; }
+        #text-input { width: 80%; height: 200px; padding: 10px; font-size: 1.1em; }
+        #rhythm-canvas { border: 2px solid #333; margin-top: 20px; }
+        .meter { margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>Cognitive Rhythm Editor (CoRE)</h1>
+
+    <textarea id="text-input" placeholder="Type your speech or prose here..."></textarea>
+    <button onclick="analyzeText()">Analyze Rhythm</button>
+    
+    <div class="meter">Cognitive Load: <span id="load-score">...</span></div>
+    <canvas id="rhythm-canvas" width="800" height="150"></canvas>
+
+    <script>
+        // --- CORE JAVASCRIPT ENGINE ---
+
+        // Simplified syllable counter for demonstration (real implementation would be more robust)
+        function countSyllables(word) {
+            word = word.toLowerCase().replace(/[^a-z]/g, "");
+            if (word.length <= 3) return 1;
+            // Rough estimate: count vowel groups
+            return (word.match(/[aeiouy]{1,2}/g) || []).length;
+        }
+
+        function analyzeText() {
+            const text = document.getElementById('text-input').value;
+            const words = text.match(/\b\w+\b|\S/g) || []; // Matches words or punctuation
+
+            const rhythmData = [];
+            let totalSyllables = 0;
+            let complexWordCount = 0;
+
+            words.forEach(token => {
+                if (token.match(/\b\w+\b/)) { // Is a word
+                    const syllables = countSyllables(token);
+                    totalSyllables += syllables;
+                    const weight = syllables; 
+
+                    if (syllables >= 3) {
+                        complexWordCount++;
+                    }
+
+                    rhythmData.push({ type: 'word', text: token, weight: weight });
+
+                } else if (token.match(/[,:;]/)) { // Is a short pause
+                    rhythmData.push({ type: 'pause', length: 1 }); // Short pause marker
+                } else if (token.match(/[.?!]/)) { // Is a long pause (end of sentence)
+                    rhythmData.push({ type: 'pause', length: 3 }); // Long pause marker
+                }
+            });
+
+            // 1. Draw the Visualization
+            drawRhythmWave(rhythmData);
+
+            // 2. Update Cognitive Load Meter
+            const totalWords = words.filter(w => w.match(/\b\w+\b/)).length;
+            const loadScore = totalWords > 0 ? (complexWordCount / totalWords) * 100 : 0;
+            document.getElementById('load-score').textContent = `${loadScore.toFixed(1)}% (Target < 10%)`;
+        }
+
+        function drawRhythmWave(data) {
+            const canvas = document.getElementById('rhythm-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear previous drawing
+
+            let x = 10;
+            const y_center = canvas.height / 2;
+            const scale = 15; // Vertical scaling factor
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#007bff';
+            ctx.lineWidth = 3;
+            ctx.moveTo(x, y_center);
+
+            data.forEach(item => {
+                if (item.type === 'word') {
+                    // Draw a peak based on the 'weight' (syllables)
+                    const peak_height = item.weight * scale;
+                    const word_width = 15 + item.text.length * 2; // Width based on word length
+
+                    // Simple peak shape: Up, Across, Down
+                    ctx.lineTo(x + word_width / 2, y_center - peak_height);
+                    ctx.lineTo(x + word_width, y_center);
+                    x += word_width;
+
+                } else if (item.type === 'pause') {
+                    // Draw a horizontal line (pause/gap)
+                    const pause_length = item.length * 10;
+                    ctx.lineTo(x + pause_length, y_center);
+                    x += pause_length;
+                }
+            });
+            ctx.stroke();
+        }
+    </script>
+</body>
+</html>
